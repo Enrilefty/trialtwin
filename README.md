@@ -2,7 +2,9 @@
 
 Find clinical trials worth asking your doctor about.
 
-**Live:** https://trialtwin-jam.netlify.app
+**Demo video:** https://youtu.be/phalNeCSYn4
+
+**Live app:** https://trialtwin-jam.netlify.app
 
 Type a condition, an age and a city. TrialTwin reads the studies that are recruiting right now on ClinicalTrials.gov, keeps the ones that fit your age and sex, and lists the closest ones first. An AI model then reads each trial's full eligibility criteria against what you told it and marks each rule as met, not met or unknown, with questions to bring to your doctor. One tap turns the shortlist into a PDF for the appointment.
 
