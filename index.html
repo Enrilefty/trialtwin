@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TrialTwin: find clinical trials worth asking about</title>
+<meta name="description" content="TrialTwin reads live ClinicalTrials.gov listings and surfaces recruiting trials worth discussing with your doctor.">
+<meta property="og:title" content="TrialTwin: find clinical trials worth asking about">
+<meta property="og:description" content="Type a condition, age and city. TrialTwin reads live ClinicalTrials.gov listings and brings back the recruiting trials worth discussing with your doctor.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://trialtwin-jam.netlify.app/">
+<meta property="og:image" content="https://trialtwin-jam.netlify.app/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#f6f4ef">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23f6f4ef'/%3E%3Ccircle cx='12.5' cy='16' r='6.5' fill='none' stroke='%230f6e6a' stroke-width='3'/%3E%3Ccircle cx='19.5' cy='16' r='6.5' fill='none' stroke='%23b9832f' stroke-width='3'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#16212b; --muted:#5b6872; --line:#dfe5e8; --bg:#f6f4ef; --card:#ffffff;
+    --teal:#0f6e6a; --teal-soft:#e3f1ef; --gold:#b9832f; --gold-soft:#f8eedb;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.5;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 28px}
+  header{padding:26px 0;display:flex;align-items:center;justify-content:space-between}
+  .logo{font-family:Fraunces,serif;font-size:24px;font-weight:600;letter-spacing:-.01em;display:flex;align-items:center;gap:10px}
+  .logo .mark{width:28px;height:28px;position:relative}
+  .logo .mark span{position:absolute;width:18px;height:18px;border-radius:50%;border:2.5px solid var(--teal);top:5px}
+  .logo .mark span:first-child{left:0}.logo .mark span:last-child{left:10px;border-color:var(--gold)}
+  .live{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:8px}
+  .live i{width:8px;height:8px;border-radius:50%;background:#2fa36b;box-shadow:0 0 0 4px #2fa36b22}
+  .hero{display:grid;grid-template-columns:1.05fr 1fr;gap:56px;padding:40px 0 56px;align-items:start}
+  h1{font-family:Fraunces,serif;font-weight:500;font-size:54px;line-height:1.04;letter-spacing:-.02em}
+  h1 em{font-style:normal;color:var(--teal)}
+  .lede{margin-top:20px;font-size:18px;color:var(--muted);max-width:30em}
+  .stat{margin-top:34px;display:flex;gap:34px}
+  .stat b{display:block;font-family:Fraunces,serif;font-size:30px;font-weight:500}
+  .stat small{color:var(--muted);font-size:13px}
+  form{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:28px;box-shadow:0 18px 40px -24px #16212b40}
+  form h2{font-size:15px;font-weight:600;margin-bottom:18px}
+  label{display:block;font-size:13px;font-weight:500;color:var(--muted);margin:14px 0 6px}
+  .opt{font-weight:400;color:#8a959d}
+  textarea{width:100%;font:inherit;font-size:15px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:#fbfbfa;color:var(--ink);resize:vertical}
+  textarea:focus{outline:2px solid var(--teal);outline-offset:1px;background:#fff}
+  .ai{margin-top:16px;border-radius:12px;background:#f7f9f9;border:1px solid var(--line);padding:16px 18px;font-size:14px}
+  .ai .head{display:flex;align-items:center;gap:10px;font-weight:600;font-size:14px}
+  .ai .badge{font-size:12px;font-weight:600;padding:3px 10px;border-radius:99px}
+  .badge.likely_fit{background:#dff3e7;color:#1d7a45}.badge.possible_fit{background:var(--gold-soft);color:var(--gold)}.badge.unlikely_fit{background:#f8e1df;color:#b03a2e}
+  .ai .hl{margin:8px 0 10px;color:var(--ink)}
+  .ai ul{list-style:none;display:grid;gap:6px}
+  .ai li{display:grid;grid-template-columns:22px 1fr;gap:6px;color:var(--muted)}
+  .ai li b{color:var(--ink);font-weight:500}
+  .ai .ic{font-weight:700}.ic.meets{color:#1d7a45}.ic.does_not_meet{color:#b03a2e}.ic.unknown{color:var(--gold)}
+  .ai .qs{margin-top:10px;color:var(--muted)}.ai .qs b{color:var(--ink)}
+  .ai.loading .head::after{content:"";width:14px;height:14px;border:2px solid var(--line);border-top-color:var(--teal);border-radius:50%;animation:spin .8s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .share{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;background:var(--ink);color:#fff;border-radius:16px;padding:20px 24px;margin-top:6px}
+  .share p{font-size:15px;max-width:34em;color:#d5dde2}.share p b{color:#fff}
+  .btn{display:inline-block;font:inherit;font-weight:600;font-size:15px;padding:12px 18px;border:0;border-radius:10px;cursor:pointer;background:var(--gold);color:#fff;width:auto;margin:0}
+  .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
+  .btn:hover{filter:brightness(.95)}
+  #report{display:none;position:fixed;inset:0;background:#16212bcc;z-index:50;overflow:auto;padding:30px 16px}
+  #report.open{display:block}
+  .sheet{background:#fff;max-width:820px;margin:0 auto;border-radius:14px;padding:44px 48px;color:#111;font-size:13.5px;line-height:1.5}
+  .sheet .sheetbar{display:flex;gap:10px;justify-content:flex-end;margin:-20px -24px 24px 0;flex-wrap:wrap}
+  .sheet h1{font-size:24px;margin:0}.sheet .sub{color:#555;margin:4px 0 18px}
+  .sheet h2{font-family:Inter,sans-serif;font-size:15px;margin:22px 0 6px;border-bottom:1px solid #ddd;padding-bottom:4px}
+  .sheet table{width:100%;border-collapse:collapse;margin:6px 0}.sheet td{padding:3px 8px 3px 0;vertical-align:top}.sheet td:first-child{color:#555;width:150px}
+  .sheet .trial{border:1px solid #ddd;border-radius:10px;padding:14px 16px;margin:12px 0;break-inside:avoid}
+  .sheet .trial h3{font-family:Inter,sans-serif;font-size:14.5px;font-weight:600;margin:0 0 4px}
+  .sheet ul{margin:4px 0 0 18px}.sheet .disc{margin-top:22px;font-size:11.5px;color:#666;border-top:1px solid #ddd;padding-top:10px}
+  @media print{
+    html,body{background:#fff!important}
+    body>*:not(#report){display:none!important} #report{display:block!important;position:static;background:none;padding:0}
+    .sheet{box-shadow:none;border-radius:0;padding:0;max-width:none}.sheet .sheetbar{display:none}
+  }
+  input,select{width:100%;font:inherit;font-size:16px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:#fbfbfa;color:var(--ink)}
+  input:focus,select:focus{outline:2px solid var(--teal);outline-offset:1px;background:#fff}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  button{margin-top:22px;width:100%;font:inherit;font-weight:600;font-size:16px;padding:14px;border:0;border-radius:10px;background:var(--teal);color:#fff;cursor:pointer;transition:transform .15s ease,background .15s ease}
+  button:hover{background:#0c5b58}button:active{transform:scale(.98)}
+  .try{margin-top:14px;font-size:13px;color:var(--muted);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  .try a{cursor:pointer;padding:4px 10px;border-radius:99px;background:var(--teal-soft);color:var(--teal);font-weight:500}
+  .try a:hover{background:#d3e9e6}
+  .widened{display:block;background:var(--gold-soft);color:var(--ink);border-radius:12px;padding:12px 16px}
+  .chip.warn{background:var(--gold-soft);color:var(--gold)}
+  .fine{margin-top:12px;font-size:12px;color:var(--muted)}
+  #status{padding:0 0 18px;font-size:15px;color:var(--muted);min-height:24px}
+  #status b{color:var(--ink)}
+  .scan{display:flex;align-items:center;gap:12px}
+  .bar{flex:1;max-width:320px;height:4px;border-radius:4px;background:var(--line);overflow:hidden}
+  .bar i{display:block;height:100%;width:40%;background:var(--teal);animation:slide 1.1s ease-in-out infinite}
+  @keyframes slide{0%{transform:translateX(-100%)}100%{transform:translateX(260%)}}
+  #results{display:grid;gap:18px;padding-bottom:70px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px 26px;display:grid;grid-template-columns:56px 1fr;gap:18px;opacity:0;transform:translateY(14px);animation:in .5s cubic-bezier(.2,.7,.2,1) forwards}
+  @keyframes in{to{opacity:1;transform:none}}
+  .score{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;font-weight:600;font-size:15px;background:var(--teal-soft);color:var(--teal)}
+  .card.top .score{background:var(--gold-soft);color:var(--gold)}
+  .card h3{font-family:Fraunces,serif;font-weight:500;font-size:21px;line-height:1.25}
+  .meta{margin-top:8px;display:flex;flex-wrap:wrap;gap:8px}
+  .chip{font-size:12px;font-weight:500;padding:4px 10px;border-radius:99px;background:#f0f2f3;color:var(--muted)}
+  .chip.ok{background:var(--teal-soft);color:var(--teal)}
+  .why{margin-top:14px;font-size:15px}
+  .why b{font-weight:600}
+  .elig{margin-top:10px;font-size:14px;color:var(--muted);border-left:3px solid var(--line);padding-left:12px}
+  .card a{display:inline-block;margin-top:14px;font-size:14px;font-weight:600;color:var(--teal);text-decoration:none}
+  .card a:hover{text-decoration:underline}
+  .note{background:var(--gold-soft);border-radius:12px;padding:14px 18px;font-size:14px;margin-bottom:18px}
+  footer{border-top:1px solid var(--line);padding:26px 0 40px;font-size:13px;color:var(--muted)}
+  button:disabled{opacity:.75;cursor:progress}
+  .lab{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+  .linkbtn{all:unset;cursor:pointer;font-size:13px;font-weight:600;color:var(--teal);text-decoration:underline;text-underline-offset:3px}
+  .linkbtn:hover{background:none;color:#0c5b58}.btn:hover{background:var(--gold)}.btn.ghost:hover{background:#f1f3f4}
+  .linkbtn:focus-visible{outline:2px solid var(--teal);outline-offset:3px;border-radius:4px}
+  .linkbtn:disabled{opacity:.7;cursor:progress;text-decoration:none}
+  #status{scroll-margin-top:14px}
+  .contact{margin-top:10px;font-size:14px;color:var(--muted)}.contact b{color:var(--ink);font-weight:600}
+  .card .contact a{display:inline;margin:0;font-size:14px}.contact a[href^="tel:"],.retry{white-space:nowrap}
+  .ai .head{flex-wrap:wrap}
+  .more{display:flex;flex-wrap:wrap;align-items:center;gap:14px;font-size:14px;color:var(--muted)}
+  .again{text-align:center;margin-top:2px}
+  .sheet td{overflow-wrap:anywhere}.sheet a{color:var(--teal)}
+  @media print{html{overflow:visible!important}.sheet a{color:inherit;text-decoration:none}}
+  @media (max-width:820px){.hero{grid-template-columns:1fr;gap:32px}h1{font-size:40px}}
+  @media (max-width:600px){
+    .wrap{padding:0 16px}
+    header{padding:18px 0}.live{font-size:12px}
+    .hero{padding:18px 0 34px;gap:26px}
+    h1{font-size:34px}.lede{font-size:16px;margin-top:14px}
+    .stat{gap:20px;margin-top:22px}.stat b{font-size:24px}
+    form{padding:20px 18px}
+    .card{grid-template-columns:1fr;gap:10px;padding:18px}
+    .score{display:block;white-space:nowrap;width:auto;height:auto;justify-self:start;border-radius:99px;padding:4px 12px;font-size:13px}
+    .score::after{content:" match";white-space:pre}
+    .card h3{font-size:19px}
+    .ai{padding:14px}
+    .share{padding:18px}.share .btn{width:100%}
+    .more .btn{width:100%}
+    #report{padding:10px 8px}
+    .sheet{padding:18px 16px 24px}
+    .sheet .sheetbar{margin:0 0 16px;justify-content:flex-start;gap:8px}
+    .sheet .sheetbar .btn{padding:9px 12px;font-size:14px}
+    .sheet h1{font-size:22px}
+    .sheet td:first-child{width:96px}
+    .sheet .trial{padding:12px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo"><div class="mark"><span></span><span></span></div>TrialTwin</div>
+    <div class="live"><i></i>Live ClinicalTrials.gov data</div>
+  </header>
+
+  <section class="hero">
+    <div>
+      <h1>The right trial is out there. <em>We read the fine print</em> so you don't have to.</h1>
+      <p class="lede">TrialTwin scans every recruiting study on ClinicalTrials.gov, checks the basic eligibility rules against your situation, and brings back the few worth asking your doctor about.</p>
+      <div class="stat">
+        <div><b id="statScanned">500,000+</b><small>registered studies</small></div>
+        <div><b>~10 sec</b><small>to a shortlist</small></div>
+        <div><b>3</b><small>trials to discuss</small></div>
+      </div>
+    </div>
+
+    <form id="f">
+      <h2>Tell us about the patient</h2>
+      <label for="cond">Condition</label>
+      <input id="cond" value="breast cancer" list="condlist" autocomplete="off" enterkeyhint="search" required><datalist id="condlist"></datalist>
+      <div class="row">
+        <div><label for="age">Age</label><input id="age" type="number" inputmode="numeric" min="0" max="110" value="52" required></div>
+        <div><label for="sex">Sex</label>
+          <select id="sex"><option value="FEMALE">Female</option><option value="MALE">Male</option><option value="ANY">Prefer not to say</option></select></div>
+      </div>
+      <div class="lab"><label for="loc">City, state or ZIP</label><button type="button" class="linkbtn" id="useLoc">Use my location</button></div>
+      <input id="loc" value="Oakland, California" placeholder="Oakland, CA or 94612" enterkeyhint="search" required>
+      <label for="details">More about the patient <span class="opt">(optional, makes the AI check sharper)</span></label>
+      <textarea id="details" rows="3" placeholder="Stage, subtype or test results, past and current treatments, other health conditions. You can paste from a visit summary."></textarea>
+      <button type="submit" id="go">Find my matches</button>
+      <div class="try">Try: <a data-c="breast cancer">breast cancer</a> <a data-c="psoriasis">psoriasis</a> <a data-c="long COVID">long COVID</a> <a data-c="type 1 diabetes">type 1 diabetes</a></div>
+      <p class="fine">Nothing you type is saved. Your details are sent to an AI model only to compare them with each trial's rules. Don't include names, birth dates or record numbers. Results are possible matches; a doctor decides eligibility.</p>
+    </form>
+  </section>
+
+  <div id="status" aria-live="polite"></div>
+  <div id="results"></div>
+
+  <footer>TrialTwin is a concept demo built at the Codex Video Generation Jam. It uses the public ClinicalTrials.gov API and does not give medical advice. Always review trials with your care team.</footer>
+</div>
+<div id="report" role="dialog" aria-label="Summary for your doctor"></div>
+
+<script src="conditions.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+const API = 'https://clinicaltrials.gov/api/v2/studies';
+const FIELDS = 'CentralContactName,CentralContactPhone,CentralContactEMail,NCTId,BriefTitle,Phase,MinimumAge,MaximumAge,Sex,BriefSummary,EligibilityCriteria,LocationFacility,LocationCity,LocationState,LocationStatus,OverallStatus';
+
+const years = a => { if(!a) return null; const [n,u] = a.split(' '); const v = parseFloat(n);
+  return /month/i.test(u) ? v/12 : /week/i.test(u) ? v/52 : /day/i.test(u) ? v/365 : v; };
+const phaseLabel = p => (p||[]).filter(x=>x!=='NA').map(x=>x.replace('EARLY_PHASE1','Early phase 1').replace('PHASE','Phase ')).join(' / ') || 'Observational';
+
+function plainCriteria(txt){
+  if(!txt) return [];
+  const inc = txt.split(/Exclusion Criteria/i)[0].replace(/Inclusion Criteria:?/i,'');
+  return inc.split(/\n\s*[\*\-•]\s*/).map(s=>s.replace(/\s+/g,' ').replace(/^[•\*\-\s]+/,'').trim())
+    .filter(s=>s.length>18 && s.length<220 && !/consent|authorization|legally authorized|considered eligible|all of the following|must meet|following criteria/i.test(s)).slice(0,2);
+}
+
+const SMOOTH = () => matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+let busy = false, HERE = null;
+async function search(e){
+  e && e.preventDefault();
+  if(busy || !$('#f').reportValidity()) return;
+  busy = true; const go = $('#go'); go.disabled = true; go.textContent = 'Searching…';
+  const typed=$('#cond').value.trim(), age=+$('#age').value, sex=$('#sex').value, loc=$('#loc').value.trim();
+  const fix = correct(typed); const cond = fix || typed;
+  if(fix) $('#cond').value = fix;
+  const fixedNote = fix ? 'Showing results for <b>'+esc(fix)+'</b> (you typed “'+esc(typed)+'”). ' : '';
+  $('#results').innerHTML='';
+  $('#status').innerHTML='<div class="scan"><span>Reading recruiting trials for <b>'+esc(cond)+'</b> near <b>'+esc(loc)+'</b></span><div class="bar"><i></i></div></div>';
+  $('#results').style.minHeight = '80vh';        // room to bring the results to the top of the screen
+  $('#status').scrollIntoView({behavior:SMOOTH(), block:'start'});
+  try{
+    // 1. Find the place ("City, ST", "City ST", full state names, ZIP codes, a few nicknames)
+    const geo = await geocode(loc);
+    // 2. Look nearby first and widen step by step only while fewer than 3 trials fit. U.S. sites only.
+    //    Condition as typed, then a forgiving full-text search (catches "alzheimers", "long covid").
+    const looseCond = cond.replace(/'s\b/gi,'').replace(/(\w{5,})s\b/gi,'$1');
+    const base = {'filter.overallStatus':'RECRUITING',pageSize:'100',countTotal:'true',fields:FIELDS+',LocationGeoPoint,LocationCountry,Condition,Keyword'};
+    const seen = new Map();
+    const pull = async (qy, rad, loose) => {
+      const params = {...qy, ...base};
+      if(rad && geo) params['filter.geo'] = `distance(${geo.latitude},${geo.longitude},${rad}mi)`;
+      else params['filter.advanced'] = 'AREA[LocationCountry]United States';
+      const d = await (await fetch(API+'?'+new URLSearchParams(params))).json();
+      (d.studies||[]).forEach(s=>{ const id=s.protocolSection.identificationModule.nctId; if(seen.has(id)) return;
+        const r = score(s,{age,sex,geo,cond:looseCond,loose}); if(r) seen.set(id,r); });
+      return d.totalCount||0;
+    };
+    const within = rad => [...seen.values()].filter(x => x.miles!==null && x.miles<=rad).length;
+    let total=0, usedRadius=null;
+    if(geo){
+      for(const rad of [50,150,400,1200]){
+        usedRadius = rad;
+        total = await pull({'query.cond':cond}, rad, false);
+        if(within(rad)<3) total = Math.max(total, await pull({'query.term':looseCond}, rad, true));
+        if(within(rad)>=3) break;
+      }
+      if(within(usedRadius)<3){
+        usedRadius = null;
+        total = Math.max(total, await pull({'query.cond':cond}, null, false));
+        if(seen.size<3) await pull({'query.term':looseCond}, null, true);
+      }
+    } else {
+      total = await pull({'query.cond':cond}, null, false);
+      if(seen.size<3) total = Math.max(total, await pull({'query.term':looseCond}, null, true));
+    }
+    // Nearest distance band first. Inside 150 miles the better match wins; beyond that, the closer site wins.
+    const far = x => x.miles ?? 1e9;
+    const scored = [...seen.values()].sort((a,b)=> a.band-b.band || (a.band>=2 ? far(a)-far(b) : b.score-a.score) || far(a)-far(b));
+    const top = scored.slice(0,3);
+    const place = geo ? geo.name+(geo.admin1?', '+geo.admin1:'') : '';
+    const miss = !geo && loc ? "Couldn't find “"+esc(loc)+"”. Check the spelling or add the state. For now, these are from across the U.S. "
+      : (geo && geo.stateMiss ? "Couldn't find “"+esc(loc)+"”, so we used "+esc(place)+". " : '');
+    const nearCount = geo ? within(50) : 0;
+    const fitCount = geo && usedRadius ? within(usedRadius) : scored.length;
+    const tail = ' <b>'+fitCount+'</b> fit the basic age and sex rules. Here are the <b>'+top.length+'</b> worth asking about.';
+    let msg;
+    if(!top.length) msg = 'No recruiting trials in the U.S. matched those basics. Try a broader condition name.';
+    else if(!geo) msg = 'Read <b>'+total.toLocaleString()+'</b> recruiting U.S. trials.'+tail;
+    else if(usedRadius===50) msg = 'Read <b>'+total.toLocaleString()+'</b> recruiting trials within 50 miles of <b>'+esc(place)+'</b>.'+tail;
+    else msg = '<span class="widened"><b>'+(nearCount ? 'Only '+nearCount : 'No')+' recruiting '+(nearCount===1?'trial fits':'trials fit')+' within 50 miles of '+esc(place)+'</b> for '+esc(cond)+', so we looked '
+      +(usedRadius ? 'up to '+usedRadius.toLocaleString()+' miles out' : 'across the whole U.S')+'. They are listed nearest first, so check the distance on each one.'
+      +(top.length<3 ? ' Only '+top.length+' fit anywhere in the U.S.' : '')+'</span>';
+    $('#status').innerHTML = fixedNote+miss+msg;
+    if(top.length) $('#results').insertAdjacentHTML('beforeend','<div class="note"><b>Bring these to your doctor.</b> These are possible matches based on public listing details. Only the study team and your care team can confirm eligibility.</div>');
+    top.forEach((m,i)=>$('#results').insertAdjacentHTML('beforeend', cardHtml(m,i,i)));
+    const details = $('#details').value.trim();
+    window.TT = { when:new Date(), patient:{condition:cond, age, sex, loc, details}, where: !geo ? 'the whole U.S.' : usedRadius===50 ? 'within 50 miles of '+place : (usedRadius ? 'up to '+usedRadius.toLocaleString()+' miles from '+place : 'the whole U.S., nearest to '+place)+' (few trials fit nearby)', trials: top };
+    if(top.length){
+      $('#results').insertAdjacentHTML('beforeend',`<div class="share"><p><b>Take this to your doctor.</b> Get a summary of these <span id="shareN">${top.length}</span> trials, the eligibility check and the questions to ask. Download a PDF, print it or email it.</p><button class="btn" type="button" id="openReport">Share with my doctor</button></div><p class="again"><button type="button" class="linkbtn" id="again">↑ Change my search</button></p>`);
+      $('#openReport').addEventListener('click', openReport);
+      $('#again').addEventListener('click', ()=>$('#f').scrollIntoView({behavior:SMOOTH(), block:'start'}));
+      top.forEach(m => runCheck(m));
+      let shown = top.length;
+      const list = geo && usedRadius ? scored.filter(x => x.miles!==null && x.miles<=usedRadius) : scored;   // same set the status line counts
+      if(list.length > shown){
+        $('.share').insertAdjacentHTML('beforebegin','<div class="more" id="moreBar"><button type="button" class="btn ghost" id="more"></button><span id="moreLeft"></span></div>');
+        const label = () => { const left = list.length - shown, n = Math.min(3,left);
+          if(left<=0){ $('#moreBar').remove(); return; }
+          $('#more').textContent = 'Show '+n+' more '+(n===1?'match':'matches');
+          $('#moreLeft').textContent = left.toLocaleString()+' more fit the basic age and sex rules'; };
+        label();
+        $('#more').addEventListener('click', ()=>{
+          const next = list.slice(shown, shown+3);
+          next.forEach((m,k)=>{ $('#moreBar').insertAdjacentHTML('beforebegin', cardHtml(m, shown+k, k)); window.TT.trials.push(m); runCheck(m); });
+          shown += next.length; $('#shareN').textContent = shown; label();
+        });
+      }
+    }
+  }catch(err){ console.error(err); $('#status').textContent='Could not reach ClinicalTrials.gov. Check the connection and try again.'; }
+  finally{ $('#results').style.minHeight = ''; busy = false; go.disabled = false; go.textContent = 'Find my matches'; }
+}
+function cardHtml(m, i, delayIdx){
+  const p=m.p, id=p.identificationModule.nctId, crit=plainCriteria(m.el.eligibilityCriteria), s=m.site||{};
+  const cc=((p.contactsLocationsModule||{}).centralContacts||[])[0]||{}, far = m.miles!=null && m.miles>100;
+  const contact = (cc.phone||cc.email) ? `<p class="contact"><b>Study contact:</b> ${cc.name?esc(cc.name)+' · ':''}${cc.phone?`<a href="tel:${esc(cc.phone.replace(/[^\d+]/g,''))}">${esc(cc.phone)}</a>`:''}${cc.phone&&cc.email?' · ':''}${cc.email?`<a href="mailto:${esc(cc.email)}?subject=${encodeURIComponent('Question about study '+id)}">${esc(cc.email)}</a>`:''}</p>` : '';
+  return `<article class="card ${i===0?'top':''}" style="animation-delay:${delayIdx*0.18}s">
+        <div class="score" title="Match score: how close the nearest enrolling site is, the trial phase, and how closely the trial matches the condition you typed">${m.score}%</div>
+        <div>
+          <h3>${esc(p.identificationModule.briefTitle)}</h3>
+          <div class="meta">
+            <span class="chip ok">Recruiting</span>
+            <span class="chip">${phaseLabel((p.designModule||{}).phases)}</span>
+            <span class="chip ok">Age ${esc(m.ageTxt)} ✓</span>
+            ${s.facility?`<span class="chip ${far?'warn':''}">${esc(s.facility)}, ${esc(s.city||'')}${far&&s.state?', '+esc(s.state):''}${m.miles!=null?' · '+m.miles.toLocaleString()+(far?'\u00a0mi away':'\u00a0mi'):''}</span>`:''}
+            ${s.status && s.status!=='RECRUITING'?`<span class="chip warn">Not enrolling here yet</span>`:''}
+            ${m.soon?`<span class="chip">Opening soon: ${esc(m.soon.site.city||'')} · ${m.soon.miles.toLocaleString()} mi</span>`:''}
+          </div>
+          <p class="why"><b>In plain English:</b> ${esc(shorten((p.descriptionModule||{}).briefSummary||'',220))}</p>
+          ${crit.length?`<div class="elig"><b>Who it's looking for:</b> ${crit.map(c=>esc(shorten(c,150))).join(' · ')}</div>`:''}
+          ${contact}
+          <div class="ai loading" id="ai-${id}"><div class="head">AI eligibility check: reading the full criteria…</div></div>
+          <a href="https://clinicaltrials.gov/study/${id}" target="_blank" rel="noopener">View ${id} on ClinicalTrials.gov →</a>
+        </div></article>`;
+}
+// ---------- AI eligibility check (server function, OpenAI) ----------
+const ICON = {meets:'✓', does_not_meet:'✗', unknown:'?'};
+const VERDICT = {likely_fit:'Likely fit', possible_fit:'Possible fit', unlikely_fit:'Unlikely fit'};
+async function runCheck(m){
+  const id = m.p.identificationModule.nctId, box = document.getElementById('ai-'+id);
+  const P = window.TT.patient;
+  try{
+    const r = await fetch('/api/check',{method:'POST',headers:{'content-type':'application/json'},
+      body:JSON.stringify({nctId:id, patient:{condition:P.condition, age:P.age, sex:P.sex==='ANY'?'':P.sex, details:P.details}})});
+    if(!r.ok) throw new Error('http '+r.status);
+    const txt = await r.text();
+    if(txt.includes('@@ERROR:')) throw new Error(txt.split('@@ERROR:')[1]);
+    const c = JSON.parse(txt); m.check = c;
+    box.classList.remove('loading');
+    box.innerHTML = `<div class="head">AI eligibility check <span class="badge ${c.verdict}">${VERDICT[c.verdict]||''}</span></div>
+      <p class="hl">${esc(c.headline)}</p>
+      <ul>${c.criteria.map(k=>`<li><span class="ic ${k.status}">${ICON[k.status]||'?'}</span><span><b>${esc(k.criterion)}</b> ${esc(k.note)}</span></li>`).join('')}</ul>
+      ${c.questions_for_doctor.length?`<div class="qs"><b>Ask your doctor:</b> ${c.questions_for_doctor.map(esc).join(' · ')}</div>`:''}`;
+  }catch(e){
+    m.check = null; box.classList.remove('loading');
+    box.innerHTML = '<div class="head">AI eligibility check unavailable right now. <button type="button" class="linkbtn retry">Try again</button></div><p class="hl">The trial details above are still accurate. Review the full criteria on ClinicalTrials.gov with your doctor.</p>';
+    box.querySelector('.retry').addEventListener('click', ()=>{ box.classList.add('loading'); box.innerHTML = '<div class="head">AI eligibility check: reading the full criteria…</div>'; runCheck(m); });
+  }
+}
+
+// ---------- Doctor report ----------
+function openReport(){
+  const T = window.TT, P = T.patient;
+  const fmtDate = T.when.toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric'});
+  const sexTxt = {FEMALE:'Female',MALE:'Male',ANY:'Not given'}[P.sex]||P.sex;
+  const trials = T.trials.map((m,i)=>{
+    const p=m.p, id=p.identificationModule.nctId, s=m.site||{}, cc=((p.contactsLocationsModule||{}).centralContacts||[])[0]||{}, c=m.check;
+    return `<div class="trial">
+      <div class="keep"><h3>${i+1}. ${esc(p.identificationModule.briefTitle)}</h3>
+      <table>
+        <tr><td>Trial ID</td><td>${id} · <a href="https://clinicaltrials.gov/study/${id}" target="_blank" rel="noopener">clinicaltrials.gov/study/${id}</a></td></tr>
+        <tr><td>Phase / status</td><td>${phaseLabel((p.designModule||{}).phases)} · Recruiting</td></tr>
+        <tr><td>Ages / sex</td><td>${esc(m.ageTxt)} · ${esc((m.el.sex||'ALL').toLowerCase())}</td></tr>
+        <tr><td>Nearest site</td><td>${esc(s.facility||'See listing')}${s.city?', '+esc(s.city):''}${s.state?', '+esc(s.state):''}${m.miles!=null?' ('+m.miles.toLocaleString()+' mi)':''}${s.status&&s.status!=='RECRUITING'?' · not yet recruiting at this site':''}</td></tr>
+        ${cc.name||cc.phone||cc.email?`<tr><td>Study contact</td><td>${esc([cc.name,cc.phone,cc.email].filter(Boolean).join(' · '))}</td></tr>`:''}
+      </table></div>
+      ${c?`<p><b>Eligibility check (AI, unverified): ${VERDICT[c.verdict]}.</b> ${esc(c.headline)}</p>
+      <ul>${c.criteria.map(k=>`<li>[${{meets:'meets',does_not_meet:'does not meet',unknown:'unknown'}[k.status]}] ${esc(k.criterion.replace(/[.:]+$/,''))}: ${esc(k.note)}</li>`).join('')}</ul>
+      <p style="margin-top:6px"><b>Questions for the care team:</b></p><ul>${c.questions_for_doctor.map(q=>`<li>${esc(q)}</li>`).join('')}</ul>`
+      :`<p><b>Summary:</b> ${esc(shorten((p.descriptionModule||{}).briefSummary||'',300))}</p>`}
+    </div>`;}).join('');
+  $('#report').innerHTML = `<div class="sheet">
+    <div class="sheetbar" data-html2canvas-ignore="true">
+      <button class="btn" type="button" id="dlPdf">Download PDF</button>
+      <button class="btn ghost" type="button" onclick="window.print()">Print</button>
+      <button class="btn ghost" type="button" id="emailDoc">Email to my doctor</button>
+      <button class="btn ghost" type="button" id="copyDoc">Copy text</button>
+      <button class="btn ghost" type="button" onclick="closeReport()">Close</button>
+    </div>
+    <h1>Clinical trials to discuss</h1>
+    <div class="sub">Prepared by the patient with TrialTwin on ${fmtDate}, from live ClinicalTrials.gov listings</div>
+    <h2>Patient-reported information (not verified)</h2>
+    <table>
+      <tr><td>Condition</td><td>${esc(P.condition)}</td></tr>
+      <tr><td>Age / sex</td><td>${P.age} · ${sexTxt}</td></tr>
+      <tr><td>Area searched</td><td>${esc(T.where)}</td></tr>
+      ${P.details?`<tr><td>Other details</td><td>${esc(P.details)}</td></tr>`:''}
+    </table>
+    <h2>Recruiting trials (${T.trials.length})</h2>
+    ${trials}
+    <h2>Request</h2>
+    <p>Could you review whether any of these trials would be appropriate for me, and help me contact the study team if so?</p>
+    <div class="disc">This summary was generated by TrialTwin, a patient tool. It is not medical advice and does not determine eligibility. The eligibility notes are produced by an AI model from the patient's own description and each trial's public criteria, and may be incomplete or wrong. Trial details come from ClinicalTrials.gov and can change; check each listing for the latest status.</div>
+  </div>`;
+  $('#report').classList.add('open'); $('#report').scrollTop = 0;
+  document.documentElement.style.overflow = 'hidden';      // keep the page behind from scrolling
+  $('#dlPdf').addEventListener('click', downloadPdf); $('#dlPdf').focus({preventScroll:true});
+  $('#copyDoc').addEventListener('click', async()=>{ await navigator.clipboard.writeText(reportText()); $('#copyDoc').textContent='Copied'; });
+  $('#emailDoc').addEventListener('click', ()=>{
+    const body = reportText();
+    location.href = 'mailto:?subject='+encodeURIComponent('Clinical trials I would like to discuss')+'&body='+encodeURIComponent(body.length>1800?body.slice(0,1800)+'\n…(shortened. Download the PDF in TrialTwin and attach it for the full summary.)':body);
+  });
+}
+function closeReport(){ $('#report').classList.remove('open'); document.documentElement.style.overflow = ''; const b = $('#openReport'); b && b.focus({preventScroll:true}); }
+$('#report').addEventListener('click', e => { if(e.target.id==='report') closeReport(); });
+document.addEventListener('keydown', e => { if(e.key==='Escape' && $('#report').classList.contains('open')) closeReport(); });
+function loadScript(src){ return new Promise((ok,bad)=>{ const s=document.createElement('script'); s.src=src; s.onload=ok; s.onerror=bad; document.head.appendChild(s); }); }
+async function downloadPdf(){
+  const btn = $('#dlPdf'), label = btn.textContent;
+  btn.textContent = 'Making PDF…'; btn.disabled = true;
+  try{
+    if(!window.jspdf) await loadScript('vendor/jspdf.umd.min.js');
+    const w = window.TT.when, day = w.getFullYear()+'-'+String(w.getMonth()+1).padStart(2,'0')+'-'+String(w.getDate()).padStart(2,'0');
+    buildPdf().save(`TrialTwin-trials-to-discuss-${day}.pdf`);
+    btn.textContent = 'Downloaded ✓';
+  }catch(e){ console.error(e); btn.textContent = 'Use Print instead'; }
+  setTimeout(()=>{ btn.textContent = label; btn.disabled = false; }, 2500);
+}
+// Real-text PDF (selectable, clean page breaks). Standard PDF fonts only cover Latin-1, so normalize text.
+function pdfSafe(t){
+  return String(t??'').replace(/[‘’ʼ′]/g,"'").replace(/[“”″]/g,'"')
+    .replace(/[–—−]/g,'-').replace(/≥/g,'>=').replace(/≤/g,'<=').replace(/…/g,'...')
+    .replace(/[   ]/g,' ').replace(/[^\x09\x0A\x0D\x20-\x7E -ÿ]/g,'');
+}
+function buildPdf(){
+  const T = window.TT, P = T.patient;
+  const doc = new window.jspdf.jsPDF({unit:'pt', format:'letter'});
+  const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight();
+  const M = 54, CW = W - 2*M, BOTTOM = H - 60;
+  let y = M;
+  const INK=[22,33,43], MUTED=[91,104,114], TEAL=[15,110,106], LINE=[223,229,232];
+  const font = (size, style='normal', color=INK) => { doc.setFont('helvetica', style); doc.setFontSize(size); doc.setTextColor(...color); };
+  const need = h => { if(y + h > BOTTOM){ doc.addPage(); y = M; } };
+  const para = (text, {size=10, style='normal', color=INK, indent=0, gap=4, lh=1.35}={}) => {
+    font(size, style, color);
+    const lines = doc.splitTextToSize(pdfSafe(text), CW - indent);
+    const step = size*lh;
+    lines.forEach(l => { need(step); doc.text(l, M+indent, y + size); y += step; });
+    y += gap;
+  };
+  const rule = () => { need(10); doc.setDrawColor(...LINE); doc.setLineWidth(0.8); doc.line(M, y, W-M, y); y += 10; };
+  const heading = t => { need(40); y += 8; para(t, {size:12, style:'bold', gap:2}); rule(); };
+  const row = (k, v) => {
+    font(9.5,'normal',MUTED); const lab = 110;
+    const lines = doc.splitTextToSize(pdfSafe(v), CW - lab); const step = 9.5*1.35;
+    need(step*Math.min(lines.length,3));
+    doc.text(pdfSafe(k), M, y+9.5);
+    font(9.5,'normal',INK);
+    lines.forEach((l,i)=>{ if(i) need(step); doc.text(l, M+lab, y+9.5); y += step; });
+    y += 2;
+  };
+  const bullet = (t, color=INK) => {
+    font(9.5,'normal',color); const lines = doc.splitTextToSize(pdfSafe(t), CW-14); const step=9.5*1.35;
+    need(step*Math.min(lines.length,2));
+    doc.text('-', M+3, y+9.5);
+    lines.forEach((l,i)=>{ if(i) need(step); doc.text(l, M+14, y+9.5); y += step; });
+    y += 2;
+  };
+
+  // Header
+  font(9,'bold',TEAL); doc.text('TRIALTWIN', M, y+9); y += 20;
+  para('Clinical trials to discuss', {size:20, style:'bold', gap:2});
+  para(`Prepared by the patient on ${T.when.toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric'})}, from live ClinicalTrials.gov listings`, {size:9.5, color:MUTED, gap:6});
+
+  heading('Patient-reported information (not verified)');
+  row('Condition', P.condition);
+  row('Age / sex', `${P.age} · ${({FEMALE:'Female',MALE:'Male',ANY:'Not given'})[P.sex]||P.sex}`);
+  row('Area searched', T.where);
+  if(P.details) row('Other details', P.details);
+
+  heading(`Recruiting trials (${T.trials.length})`);
+  T.trials.forEach((m,i)=>{
+    const p=m.p, id=p.identificationModule.nctId, s=m.site||{}, cc=((p.contactsLocationsModule||{}).centralContacts||[])[0]||{}, c=m.check;
+    need(110); // keep the title with its first details
+    if(i) y += 6;
+    para(`${i+1}. ${p.identificationModule.briefTitle}`, {size:11.5, style:'bold', gap:4});
+    row('Trial ID', id);
+    font(9.5,'normal',TEAL); need(14); doc.textWithLink(`https://clinicaltrials.gov/study/${id}`, M+110, y+9.5, {url:`https://clinicaltrials.gov/study/${id}`}); y += 15;
+    row('Phase / status', `${phaseLabel((p.designModule||{}).phases)} · Recruiting`);
+    row('Ages / sex', `${m.ageTxt} · ${(m.el.sex||'ALL').toLowerCase()}`);
+    row('Nearest site', `${s.facility||'See listing'}${s.city?', '+s.city:''}${s.state?', '+s.state:''}${m.miles!=null?' ('+m.miles.toLocaleString()+' mi)':''}${s.status&&s.status!=='RECRUITING'?' · not yet recruiting at this site':''}`);
+    if(cc.name||cc.phone||cc.email) row('Study contact', [cc.name,cc.phone,cc.email].filter(Boolean).join(' · '));
+    y += 4;
+    if(c){
+      para(`Eligibility check (AI, unverified): ${VERDICT[c.verdict]}. ${c.headline}`, {size:10, style:'bold', gap:3});
+      c.criteria.forEach(k => bullet(`[${({meets:'meets',does_not_meet:'does not meet',unknown:'unknown'})[k.status]}] ${k.criterion.replace(/[.:]+$/,'')}: ${k.note}`, k.status==='does_not_meet'?[176,58,46]:INK));
+      need(30); para('Questions for the care team:', {size:10, style:'bold', gap:2});
+      c.questions_for_doctor.forEach(q => bullet(q));
+    } else {
+      para(`Summary: ${shorten((p.descriptionModule||{}).briefSummary||'',400)}`, {size:9.5});
+    }
+    y += 4; rule();
+  });
+
+  heading('Request');
+  para('Could you review whether any of these trials would be appropriate for me, and help me contact the study team if so?', {size:10.5});
+  y += 6;
+  para('This summary was generated by TrialTwin, a patient tool. It is not medical advice and does not determine eligibility. The eligibility notes are produced by an AI model from the patient\'s own description and each trial\'s public criteria, and may be incomplete or wrong. Trial details come from ClinicalTrials.gov and can change; check each listing for the latest status.', {size:8, color:MUTED});
+
+  // Footer with page numbers
+  const n = doc.getNumberOfPages();
+  for(let i=1;i<=n;i++){ doc.setPage(i); font(8,'normal',MUTED);
+    doc.text('TrialTwin · Clinical trials to discuss', M, H-30); doc.text(`Page ${i} of ${n}`, W-M, H-30, {align:'right'}); }
+  return doc;
+}
+function reportText(){
+  const T = window.TT, P = T.patient;
+  const lines = ['Clinical trials I would like to discuss','',
+    'Condition: '+P.condition+' · Age '+P.age+(P.details?'\nMy details: '+P.details:''),''];
+  T.trials.forEach((m,i)=>{
+    const id=m.p.identificationModule.nctId, c=m.check, s=m.site||{};
+    lines.push((i+1)+'. '+m.p.identificationModule.briefTitle,
+      '   '+id+' · https://clinicaltrials.gov/study/'+id,
+      '   Nearest site: '+(s.facility||'see listing')+(s.city?', '+s.city:'')+(s.state?', '+s.state:'')+(m.miles!=null?' ('+m.miles.toLocaleString()+' mi)':''));
+    if(c){ lines.push('   AI check (unverified): '+VERDICT[c.verdict]+'. '+c.headline);
+      c.questions_for_doctor.forEach(q=>lines.push('   - '+q)); }
+    lines.push('');
+  });
+  lines.push('Could you review whether any of these could be right for me?','','(Prepared with TrialTwin from ClinicalTrials.gov. Not medical advice; eligibility is decided by the study team.)');
+  return lines.join('\n');
+}
+
+const STOPWORDS = new Set(['disease','disorder','syndrome','type','the','and','with','of','in','chronic','acute']);
+const clean = t => String(t||'').replace(/&#39;|&apos;/g,"'").replace(/&quot;/g,'"').replace(/&amp;/g,'&');
+function miles(a,b){const R=3958.8,r=x=>x*Math.PI/180,dLa=r(b.lat-a.lat),dLo=r(b.lon-a.lon);
+  const h=Math.sin(dLa/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(h));}
+function score(s,{age,sex,geo,cond,loose}){
+  const p=s.protocolSection, el=p.eligibilityModule||{}, locs=(p.contactsLocationsModule||{}).locations||[];
+  const mn=years(el.minimumAge)??0, mx=years(el.maximumAge)??200;
+  if(sex!=='ANY' && !(!el.sex || el.sex==='ALL' || el.sex===sex)) return null;
+  if(!(age>=mn && age<=mx)) return null;
+  // U.S. sites only. The distance shown is to the nearest site that is enrolling now.
+  const us = locs.filter(l => !l.country || l.country==='United States');
+  const open = us.filter(l => !l.status || l.status==='RECRUITING');
+  const near = (pool)=>{ let best=null,bd=null; for(const l of pool){ if(!l.geoPoint||!geo) continue;
+    const d=miles({lat:geo.latitude,lon:geo.longitude},{lat:l.geoPoint.lat,lon:l.geoPoint.lon}); if(bd===null||d<bd){bd=d;best=l;} } return [best,bd]; };
+  let [site,dist] = near(open);
+  const [soonSite,soonDist] = near(us.filter(l=>l.status==='NOT_YET_RECRUITING'));
+  let soon = null;
+  if(!site && soonSite){ site=soonSite; dist=soonDist; }                                   // only "opening soon" sites nearby
+  else if(site && soonSite && dist-soonDist>25) soon = {site:soonSite, miles:Math.round(soonDist)};
+  if(!site) site = open[0] || (geo ? null : (us[0]||locs[0])) || null;
+  if(geo && !site) return null;                                                             // nothing enrolling in the U.S.
+  const title=p.identificationModule.briefTitle.toLowerCase();
+  if(loose){   // the looser text search can return unrelated trials: require the condition's own words in the title, conditions or keywords
+    const cm = p.conditionsModule||{}, hay = (title+' '+(cm.conditions||[]).join(' ')+' '+(cm.keywords||[]).join(' ')).toLowerCase();
+    const words = cond.toLowerCase().split(/[^a-z0-9]+/).filter(w=>w.length>=2 && !STOPWORDS.has(w));
+    if(words.length && !words.every(w=>new RegExp('\\b'+w).test(hay))) return null;
+  }
+  if(site) site = {...site, facility:clean(site.facility), city:clean(site.city)};
+  let sc = 62;
+  sc += dist===null ? 0 : Math.max(0, 22 - dist*0.22);           // closer site, higher rank
+  sc -= dist!==null && dist>100 ? Math.min(20, (dist-100)/40) : 0;   // far sites lose points, so the score agrees with the nearest-first order
+  sc += ((p.designModule||{}).phases||[]).some(x=>/PHASE[23]/.test(x)) ? 7 : 0;
+  sc += cond.toLowerCase().split(/\s+/).every(w=>title.includes(w)) ? 6 : 0;
+  sc += el.maximumAge ? 2 : 0;
+  sc -= loose ? 5 : 0;                                            // found only by the looser text search
+  const band = dist===null ? 4 : dist<=50 ? 0 : dist<=150 ? 1 : dist<=400 ? 2 : dist<=1200 ? 3 : 4;
+  return {p,el,site:site||{},soon,band,miles:dist===null?null:Math.round(dist),score:Math.min(97,Math.round(sc)),ageTxt:(el.minimumAge||'Any')+' to '+(el.maximumAge||'no upper limit')};
+}
+
+// ---------- place lookup ----------
+const STATES = {al:'Alabama',ak:'Alaska',az:'Arizona',ar:'Arkansas',ca:'California',co:'Colorado',ct:'Connecticut',de:'Delaware',fl:'Florida',ga:'Georgia',hi:'Hawaii',id:'Idaho',il:'Illinois',in:'Indiana',ia:'Iowa',ks:'Kansas',ky:'Kentucky',la:'Louisiana',me:'Maine',md:'Maryland',ma:'Massachusetts',mi:'Michigan',mn:'Minnesota',ms:'Mississippi',mo:'Missouri',mt:'Montana',ne:'Nebraska',nv:'Nevada',nh:'New Hampshire',nj:'New Jersey',nm:'New Mexico',ny:'New York',nc:'North Carolina',nd:'North Dakota',oh:'Ohio',ok:'Oklahoma',or:'Oregon',pa:'Pennsylvania',ri:'Rhode Island',sc:'South Carolina',sd:'South Dakota',tn:'Tennessee',tx:'Texas',ut:'Utah',vt:'Vermont',va:'Virginia',wa:'Washington',wv:'West Virginia',wi:'Wisconsin',wy:'Wyoming',dc:'District of Columbia'};
+const NICK = {'bay area':'San Francisco, California','sf bay area':'San Francisco, California','sf':'San Francisco, California','nyc':'New York, New York','la':'Los Angeles, California','dc':'Washington, District of Columbia','washington dc':'Washington, District of Columbia'};
+function parsePlace(raw){
+  let t = raw.trim().replace(/\s+/g,' ');
+  const nick = NICK[t.toLowerCase().replace(/[.,]/g,'').trim()]; if(nick) t = nick;
+  if(/^\d{5}$/.test(t)) return {city:t, state:null, zip:true};
+  let city=t, state=null;
+  if(t.includes(',')){
+    const parts=t.split(','); city=parts[0].trim();
+    state=parts.slice(1).join(' ').toLowerCase().replace(/\./g,'').replace(/\b(usa|us|united states)\b/,'').replace(/\d{5}/,'').trim();
+  } else {
+    const m=t.match(/^(.+)\s+([A-Za-z]{2})$/);
+    if(m && STATES[m[2].toLowerCase()]){ city=m[1]; state=m[2].toLowerCase(); }
+    else { const low=t.toLowerCase(); for(const full of Object.values(STATES)){ if(low.endsWith(' '+full.toLowerCase())){ city=t.slice(0,-full.length).trim(); state=full.toLowerCase(); break; } } }
+  }
+  if(state) state = (STATES[state] || state).toLowerCase();
+  return {city, state:state||null};
+}
+async function geocode(raw){
+  if(!raw.trim()) return null;
+  if(HERE && raw.trim()===HERE.label) return HERE;             // filled in by "Use my location"
+  const pl = parsePlace(raw);
+  const norm = t => (t||'').toLowerCase().replace(/\./g,'').replace(/\bsaint\b/g,'st').replace(/\bft\b/g,'fort').replace(/\bmt\b/g,'mount').replace(/\s+/g,' ').trim();
+  const byPop = (x,y)=>(y.population||0)-(x.population||0);
+  const q0 = pl.city.replace(/^ft\.?\s+/i,'Fort ').replace(/^mt\.?\s+/i,'Mount ');
+  const tries = [q0];
+  if(/^st\.?\s+/i.test(q0)) tries.push(q0.replace(/^st\.?\s+/i,'Saint '));
+  else if(/^saint\s+/i.test(q0)) tries.push(q0.replace(/^saint\s+/i,'St. '));
+  let fallback = null;
+  for(const q of tries){
+    let rs=[];
+    try{ rs = ((await (await fetch('https://geocoding-api.open-meteo.com/v1/search?count=50&countryCode=US&name='+encodeURIComponent(q))).json()).results)||[]; }catch(_){ continue; }
+    if(pl.zip) return rs[0]||null;
+    const c = norm(q);
+    let pool = rs.filter(x=>norm(x.name)===c);
+    if(!pool.length && c.length>=4) pool = rs.filter(x=>norm(x.name).startsWith(c));
+    if(pl.state){
+      const inState = pool.filter(x=>norm(x.admin1)===pl.state);
+      if(inState.length) return inState.sort(byPop)[0];
+      const prefInState = rs.filter(x=>norm(x.admin1)===pl.state && norm(x.name).startsWith(c));   // e.g. "Billings Metropolitan Area"
+      if(prefInState.length) return prefInState.sort(byPop)[0];
+      const anyInState = rs.filter(x=>norm(x.admin1)===pl.state);          // close spelling, right state
+      if(!pool.length && anyInState.length) return anyInState[0];
+      if(pool.length && !fallback){ fallback = pool.sort(byPop)[0]; fallback.stateMiss = true; }
+    } else if(pool.length) return pool.sort(byPop)[0];
+  }
+  return fallback;
+}
+function shorten(t,n){t=t.replace(/\s+/g,' ').trim();return t.length>n?t.slice(0,n).replace(/\s\S*$/,'')+'…':t}
+function esc(t){return String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+
+// ---------- spelling: autocomplete + "did you mean" ----------
+const NAMES = (window.CONDITIONS||[]);
+const LOWER = NAMES.map(n=>n.toLowerCase());
+const WORDS = [...new Set(LOWER.flatMap(n=>n.split(/[^a-z0-9]+/)).filter(w=>w.length>=4))];
+function osa(a,b){ // optimal string alignment distance (handles swapped letters)
+  const m=a.length,n=b.length; if(Math.abs(m-n)>3) return 9; const d=[];
+  for(let i=0;i<=m;i++){d[i]=[i];} for(let j=0;j<=n;j++) d[0][j]=j;
+  for(let i=1;i<=m;i++) for(let j=1;j<=n;j++){
+    const c=a[i-1]===b[j-1]?0:1; d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+c);
+    if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1]) d[i][j]=Math.min(d[i][j],d[i-2][j-2]+1);
+  } return d[m][n]; }
+const allowed = len => len<=4 ? 1 : len<=8 ? 2 : 3;
+function correct(q){
+  const t=q.toLowerCase().trim(); if(!t || !NAMES.length) return null;
+  // known (or contains / is part of a known name) -> leave it alone
+  if(LOWER.some(n=>n===t || n.includes(t) || (n.length>=4 && t.includes(n)))) return null;
+  // 1. whole phrase
+  let best=null,bd=99; LOWER.forEach((n,i)=>{ const d=osa(t,n); if(d<bd||(d===bd&&best&&NAMES[i].length<best.length)){bd=d;best=NAMES[i];} });
+  if(best && bd<=allowed(t.length)) return best;
+  // 2. word by word ("brest cancr" -> "breast cancer")
+  let changed=false;
+  const fixed = t.split(/\s+/).map(w=>{
+    if(w.length<4 || WORDS.includes(w)) return w;
+    let bw=w,bwd=99; for(const v of WORDS){ const d=osa(w,v); if(d<bwd){bwd=d;bw=v;} }
+    if(bwd<=allowed(w.length)){ changed=true; return bw; } return w;
+  }).join(' ');
+  return changed ? fixed : null;
+}
+let acTimer;
+$('#cond').addEventListener('input',()=>{
+  clearTimeout(acTimer); const v=$('#cond').value.trim(); if(v.length<2) return;
+  acTimer=setTimeout(async()=>{
+    let opts=[];
+    try{ const d=await (await fetch('https://clinicaltables.nlm.nih.gov/api/conditions/v3/search?maxList=8&df=consumer_name&terms='+encodeURIComponent(v))).json(); opts=d[3].map(r=>r[0]); }catch(_){}
+    if(opts.length<3){ const lv=v.toLowerCase(); opts=opts.concat(NAMES.filter(n=>n.toLowerCase().startsWith(lv)).slice(0,8-opts.length)); }
+    $('#condlist').innerHTML=[...new Set(opts)].map(o=>'<option value="'+esc(o)+'">').join('');
+  },180);
+});
+$('#f').addEventListener('submit',search);
+// Tapping a pre-filled field selects it, so typing replaces the example
+['#cond','#age','#loc'].forEach(q => $(q).addEventListener('focus', e => { const el = e.target; setTimeout(()=>{ try{ el.select(); }catch(_){} }, 0); }));
+$('#useLoc').addEventListener('click', ()=>{
+  const b = $('#useLoc'), reset = msg => { b.textContent = msg || 'Use my location'; b.disabled = false; };
+  if(!navigator.geolocation) return reset('Not available here. Type your city.');
+  b.textContent = 'Finding you…'; b.disabled = true;
+  navigator.geolocation.getCurrentPosition(async pos => {
+    // Rounded to about half a mile: plenty for a 50-mile search, and no exact position leaves the device
+    const la = +pos.coords.latitude.toFixed(2), lo = +pos.coords.longitude.toFixed(2);
+    let city = '', state = '';
+    try{ const d = await (await fetch('https://api.bigdatacloud.net/data/reverse-geocode-client?latitude='+la+'&longitude='+lo+'&localityLanguage=en')).json();
+      if(d.countryCode==='US'){ city = d.locality || d.city || ''; state = d.principalSubdivision || ''; } }catch(_){}
+    HERE = {latitude:la, longitude:lo, name: city || 'your location', admin1: city ? state : '', label: city && state ? city+', '+state : 'My location'};
+    $('#loc').value = HERE.label; reset();
+  }, err => reset(err.code===1 ? 'Location is off. Type your city.' : "Couldn't find you. Type your city."), {timeout:10000, maximumAge:600000});
+});
+document.querySelectorAll('.try a').forEach(a=>a.addEventListener('click',()=>{ $('#cond').value=a.dataset.c; search(); }));
+</script>
+</body>
+</html>
