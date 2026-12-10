@@ -2,7 +2,7 @@
 
 Find clinical trials worth asking your doctor about.
 
-**Demo video:** https://youtu.be/phalNeCSYn4
+**Demo video:** https://youtu.be/sOKM8Xs1MgM
 
 **Live app:** https://trialtwin-jam.netlify.app
 
